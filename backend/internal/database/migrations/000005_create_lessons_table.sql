@@ -1,0 +1,15 @@
+CREATE TABLE IF NOT EXISTS lessons (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  module_id BIGINT UNSIGNED NOT NULL,
+  title VARCHAR(190) NOT NULL,
+  slug VARCHAR(190) NOT NULL,
+  content_markdown MEDIUMTEXT NULL,
+  order_index INT NOT NULL DEFAULT 0,
+  duration_minutes INT NULL,
+  is_free_preview TINYINT(1) NOT NULL DEFAULT 0,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  KEY idx_lessons_module (module_id),
+  UNIQUE KEY uq_lessons_module_slug (module_id, slug),
+  CONSTRAINT fk_lessons_module FOREIGN KEY (module_id) REFERENCES modules(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

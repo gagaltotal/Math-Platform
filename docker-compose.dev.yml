@@ -1,0 +1,128 @@
+# docker-compose.dev.yml — lingkungan development dengan hot-reload.
+# Source code di-mount sebagai volume dari host, jadi perubahan file
+# langsung terlihat tanpa rebuild image.
+#
+# Jalankan:
+#   cp .env.example .env   # lalu isi nilainya
+#   docker compose -f docker-compose.dev.yml up --build
+#
+# Setelah database siap (health check lulus), buat akun admin + course
+# contoh sekali saja:
+#   docker compose -f docker-compose.dev.yml --profile seed run --rm seed
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    ports:
+      # Diikat ke 127.0.0.1 saja (bukan 0.0.0.0) — MySQL tetap bisa diakses
+      # dari host lewat client DB lokal untuk debugging, tapi tidak
+      # ter-expose ke jaringan luar meski ini hanya lingkungan dev.
+      - "127.0.0.1:${MYSQL_PORT:-3306}:3306"
+    volumes:
+      - mysql_dev_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [mathnet]
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.dev
+    restart: unless-stopped
+    environment:
+      APP_ENV: development
+      APP_PORT: 8080
+      APP_URL: http://localhost:${BACKEND_PORT:-8080}
+      FRONTEND_URL: ${FRONTEND_URL}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS}
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_USER: ${MYSQL_USER}
+      DB_PASSWORD: ${MYSQL_PASSWORD}
+      DB_NAME: ${MYSQL_DATABASE}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
+      UPLOAD_DIR: /app/uploads
+      SEED_ADMIN_NAME: ${SEED_ADMIN_NAME}
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD}
+    ports:
+      - "${BACKEND_PORT:-8080}:8080"
+    volumes:
+      - ./backend:/app
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks: [mathnet]
+
+  # Service one-off untuk membuat akun admin + course contoh. TIDAK jalan
+  # otomatis lewat `up` biasa (dibungkus profile "seed") supaya tidak
+  # ter-restart berulang oleh `restart: unless-stopped` milik service lain.
+  seed:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.dev
+    command: ["go", "run", "./cmd/seed"]
+    environment:
+      APP_ENV: development
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_USER: ${MYSQL_USER}
+      DB_PASSWORD: ${MYSQL_PASSWORD}
+      DB_NAME: ${MYSQL_DATABASE}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
+      SEED_ADMIN_NAME: ${SEED_ADMIN_NAME}
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD}
+    volumes:
+      - ./backend:/app
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks: [mathnet]
+    profiles: ["seed"]
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.dev
+    restart: unless-stopped
+    environment:
+      NUXT_PUBLIC_API_BASE: ${NUXT_PUBLIC_API_BASE}
+    ports:
+      - "${FRONTEND_PORT:-3000}:3000"
+    volumes:
+      - ./frontend:/app
+      # Volume terpisah untuk node_modules supaya tidak ketimpa bind-mount
+      # ./frontend:/app di atas (pola standar untuk proyek Node di Docker).
+      - frontend_node_modules:/app/node_modules
+    depends_on: [backend]
+    networks: [mathnet]
+
+  # Adminer: UI ringan untuk inspeksi database saat development. Diikat ke
+  # 127.0.0.1 saja, dan sama sekali tidak disertakan di docker-compose.prod.yml.
+  adminer:
+    image: adminer:4.8-standalone
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8081:8080"
+    depends_on: [mysql]
+    networks: [mathnet]
+
+volumes:
+  mysql_dev_data:
+  frontend_node_modules:
+
+networks:
+  mathnet:
+    driver: bridge

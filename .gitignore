@@ -1,0 +1,31 @@
+# ==== Environment / secrets ====
+.env
+.env.*
+!.env.example
+!*/.env.example
+
+# ==== Backend (Go) ====
+backend/tmp/
+backend/uploads/*
+!backend/uploads/.gitkeep
+!backend/uploads/covers/.gitkeep
+*.exe
+*.test
+
+# ==== Frontend (Nuxt) ====
+frontend/node_modules/
+frontend/.output/
+frontend/.nuxt/
+frontend/.nitro/
+frontend/.cache/
+frontend/dist/
+
+# ==== Editor / OS ====
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# ==== Docker ====
+# (tidak ada yang perlu diabaikan secara umum di sini; volume Docker
+# dikelola Docker sendiri, bukan disimpan di working directory ini)

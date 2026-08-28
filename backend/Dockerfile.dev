@@ -1,0 +1,19 @@
+# Dockerfile.dev — dipakai docker-compose.dev.yml
+# Hot-reload lewat Air, source di-mount sebagai volume dari host.
+FROM golang:1.22-alpine
+
+RUN apk add --no-cache git ca-certificates
+
+WORKDIR /app
+
+# Air untuk live-reload saat file .go berubah.
+RUN go install github.com/air-verse/air@v1.52.3
+
+COPY go.mod go.sum ./
+RUN go mod download
+
+COPY . .
+
+EXPOSE 8080
+
+CMD ["air", "-c", ".air.toml"]

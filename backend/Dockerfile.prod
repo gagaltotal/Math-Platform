@@ -1,0 +1,37 @@
+# Dockerfile.prod — multi-stage build menghasilkan binary statis minimal.
+# Stage akhir memakai distroless nonroot: tidak ada shell, tidak ada package
+# manager, tidak ada tool tambahan di image final — permukaan serangan
+# container production ditekan seminimal mungkin.
+
+# ---- Stage 1: build ----
+FROM golang:1.22-alpine AS builder
+
+RUN apk add --no-cache git ca-certificates
+
+WORKDIR /app
+
+COPY go.mod go.sum ./
+RUN go mod download
+
+COPY . .
+
+# CGO_ENABLED=0 -> binary statis, tidak butuh libc dinamis di image final.
+# -trimpath & -ldflags "-s -w" -> hilangkan info debug/path lokal dari binary.
+RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/api ./cmd/api
+RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/seed ./cmd/seed
+
+# ---- Stage 2: runtime ----
+FROM gcr.io/distroless/static-debian12:nonroot
+
+WORKDIR /app
+
+COPY --from=builder /out/api /app/api
+COPY --from=builder /out/seed /app/seed
+
+# Jalan sebagai user non-root (nonroot:nonroot, uid 65532) bawaan image
+# distroless — bukan root, mengurangi dampak jika container ter-compromise.
+USER nonroot:nonroot
+
+EXPOSE 8080
+
+ENTRYPOINT ["/app/api"]

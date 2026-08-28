@@ -1,0 +1,8 @@
+tmp/
+uploads/*
+!uploads/.gitkeep
+.env
+.env.*
+*.md
+.git
+.gitignore
