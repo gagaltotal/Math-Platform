@@ -189,7 +189,7 @@ Lihat `.env.example` (root), `backend/.env.example`, dan
 
 ## 8. Pengembangan Tanpa Docker (opsional)
 
-**Backend** (butuh Go ≥1.22 & MySQL berjalan lokal):
+**Backend** (butuh Go ≥1.25 & MySQL berjalan lokal):
 ```bash
 cd backend
 cp .env.example .env   # sesuaikan DB_HOST=localhost dst.

@@ -1,6 +1,6 @@
 # Dockerfile.dev — dipakai docker-compose.dev.yml
 # Hot-reload lewat Air, source di-mount sebagai volume dari host.
-FROM golang:1.22-alpine
+FROM golang:1.25-alpine
 
 RUN apk add --no-cache git ca-certificates
 
